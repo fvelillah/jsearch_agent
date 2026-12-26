@@ -10,7 +10,6 @@ import {
 } from "@tanstack/react-table";
 import {
   Building2,
-  MapPin,
   ExternalLink,
   Search,
   ArrowUpDown,
@@ -18,8 +17,92 @@ import {
   ChevronRight,
   Eye,
   SlidersHorizontal,
+  Globe,
+  MapPin,
 } from "lucide-react";
 import { Job } from "../types";
+
+const COUNTRY_FLAGS: Record<string, string> = {
+  Germany: "🇩🇪",
+  Italy: "🇮🇹",
+  Switzerland: "🇨🇭",
+  UK: "🇬🇧",
+  France: "🇫🇷",
+  Spain: "🇪🇸",
+  Netherlands: "🇳🇱",
+  Norway: "🇳🇴",
+  Sweden: "🇸🇪",
+  Denmark: "🇩🇰",
+  Austria: "🇦🇹",
+  Belgium: "🇧🇪",
+  Finland: "🇫🇮",
+  Ireland: "🇮🇪",
+  Poland: "🇵🇱",
+  Portugal: "🇵🇹",
+  Greece: "🇬🇷",
+  Czechia: "🇨🇿",
+  USA: "🇺🇸",
+  Canada: "🇨🇦",
+  Japan: "🇯🇵",
+  Singapore: "🇸🇬",
+  "Europe (General)": "🇪🇺",
+};
+
+const CONTINENT_LABELS: Record<string, string> = {
+  Europe: "🇪🇺 Europa",
+  "North America": "🌎 Norteamérica",
+  Asia: "🌏 Asia",
+  "South America": "🌎 Sudamérica",
+  Oceania: "🌏 Oceanía",
+  "Global / Remote": "🌐 Global / Remoto",
+};
+
+function extractCountry(job: Job): string {
+  const cr = (job.country_region || "").trim();
+  if (cr) {
+    // Strip city in parentheses: "Germany (Munich)" -> "Germany"
+    const base = cr.split("(")[0].trim();
+    if (base.toLowerCase() === "europe" || base.toLowerCase() === "eu") {
+      return "Europe (General)";
+    }
+    if (base) return base;
+  }
+  const loc = (job.location || "").toLowerCase();
+  if (loc.includes("germany") || loc.includes("munich") || loc.includes("berlin") || loc.includes("stuttgart")) return "Germany";
+  if (loc.includes("italy") || loc.includes("turin") || loc.includes("torino") || loc.includes("milan")) return "Italy";
+  if (loc.includes("switzerland") || loc.includes("zurich") || loc.includes("lausanne")) return "Switzerland";
+  if (loc.includes("united kingdom") || loc.includes("london") || loc.includes("oxford") || loc.includes("cambridge")) return "UK";
+  if (loc.includes("france") || loc.includes("paris")) return "France";
+  if (loc.includes("spain") || loc.includes("madrid") || loc.includes("barcelona")) return "Spain";
+  if (loc.includes("netherlands") || loc.includes("amsterdam") || loc.includes("delft")) return "Netherlands";
+  if (loc.includes("norway") || loc.includes("oslo") || loc.includes("moss")) return "Norway";
+  if (loc.includes("sweden") || loc.includes("stockholm")) return "Sweden";
+  if (loc.includes("usa") || loc.includes("united states") || loc.includes("california")) return "USA";
+  if (loc.includes("canada") || loc.includes("toronto")) return "Canada";
+  return job.is_europe ? "Europe (General)" : "Otro / Global";
+}
+
+function extractContinent(job: Job): string {
+  if (job.is_europe) return "Europe";
+  const text = `${job.country_region || ""} ${job.location || ""}`.toLowerCase();
+  if (
+    ["usa", "united states", "canada", "mexico", "california", "new york", "texas", "boston", "seattle", "pittsburgh", "san francisco", "mountain view", "palo alto"].some(
+      (k) => text.includes(k)
+    )
+  ) {
+    return "North America";
+  }
+  if (["japan", "tokyo", "china", "singapore", "korea", "india", "israel", "uae", "dubai", "taiwan"].some((k) => text.includes(k))) {
+    return "Asia";
+  }
+  if (["colombia", "brazil", "argentina", "chile", "peru"].some((k) => text.includes(k))) {
+    return "South America";
+  }
+  if (["australia", "new zealand", "sydney", "melbourne"].some((k) => text.includes(k))) {
+    return "Oceania";
+  }
+  return "Global / Remote";
+}
 
 interface JobExplorerTableProps {
   jobs: Job[];
@@ -34,7 +117,8 @@ export const JobExplorerTable: React.FC<JobExplorerTableProps> = ({
 }) => {
   const [globalSearch, setGlobalSearch] = useState("");
   const [minScore, setMinScore] = useState(0);
-  const [europeOnly, setEuropeOnly] = useState(true);
+  const [continentFilter, setContinentFilter] = useState("Europe");
+  const [countryFilter, setCountryFilter] = useState("All");
   const [internshipsOnly, setInternshipsOnly] = useState(false);
   const [domainFilter, setDomainFilter] = useState("All");
   const [tierFilter, setTierFilter] = useState("All");
@@ -42,11 +126,45 @@ export const JobExplorerTable: React.FC<JobExplorerTableProps> = ({
   const [statusFilter, setStatusFilter] = useState("All");
   const [sorting, setSorting] = useState<SortingState>([{ id: "score", desc: true }]);
 
+  // Dynamic continent counts
+  const continentOptions = useMemo(() => {
+    const counts: Record<string, number> = {};
+    for (const j of jobs) {
+      const c = extractContinent(j);
+      counts[c] = (counts[c] || 0) + 1;
+    }
+    const order = ["Europe", "North America", "Asia", "South America", "Oceania", "Global / Remote"];
+    return order.map((c) => ({ key: c, label: CONTINENT_LABELS[c] || c, count: counts[c] || 0 }));
+  }, [jobs]);
+
+  // Dynamic country list scoped to selected continent
+  const countryOptions = useMemo(() => {
+    const counts: Record<string, number> = {};
+    for (const j of jobs) {
+      if (continentFilter !== "All" && extractContinent(j) !== continentFilter) continue;
+      const country = extractCountry(j);
+      counts[country] = (counts[country] || 0) + 1;
+    }
+    return Object.entries(counts)
+      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+      .map(([country, count]) => ({
+        country,
+        count,
+        flag: COUNTRY_FLAGS[country] || "📍",
+      }));
+  }, [jobs, continentFilter]);
+
+  const handleContinentChange = (nextContinent: string) => {
+    setContinentFilter(nextContinent);
+    setCountryFilter("All");
+  };
+
   const filteredData = useMemo(() => {
     return jobs.filter((job) => {
       const score = job.evaluation?.match_score || 0;
       if (score < minScore) return false;
-      if (europeOnly && !job.is_europe) return false;
+      if (continentFilter !== "All" && extractContinent(job) !== continentFilter) return false;
+      if (countryFilter !== "All" && extractCountry(job) !== countryFilter) return false;
       if (internshipsOnly && !job.is_internship) return false;
       if (domainFilter !== "All" && job.domain_category !== domainFilter) return false;
       if (tierFilter !== "All" && job.company_tier !== tierFilter) return false;
@@ -61,7 +179,7 @@ export const JobExplorerTable: React.FC<JobExplorerTableProps> = ({
       }
       return true;
     });
-  }, [jobs, minScore, europeOnly, internshipsOnly, domainFilter, tierFilter, locationTypeFilter, statusFilter, globalSearch]);
+  }, [jobs, minScore, continentFilter, countryFilter, internshipsOnly, domainFilter, tierFilter, locationTypeFilter, statusFilter, globalSearch]);
 
   const columnHelper = createColumnHelper<Job>();
 
@@ -229,9 +347,9 @@ export const JobExplorerTable: React.FC<JobExplorerTableProps> = ({
         </div>
         <div className="flex items-center gap-2">
           <button
-            onClick={() => setEuropeOnly(!europeOnly)}
+            onClick={() => handleContinentChange(continentFilter === "Europe" ? "All" : "Europe")}
             className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-all ${
-              europeOnly
+              continentFilter === "Europe"
                 ? "bg-cyan-500/20 text-cyan-200 border-cyan-500/50"
                 : "bg-slate-900 text-slate-400 border-slate-800"
             }`}
@@ -284,7 +402,43 @@ export const JobExplorerTable: React.FC<JobExplorerTableProps> = ({
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3 pt-2 border-t border-slate-800/80 text-xs">
+        <div className="flex flex-wrap items-center gap-2.5 pt-2 border-t border-slate-800/80 text-xs">
+          {/* Geographic Filter: Continent */}
+          <div className="flex items-center gap-1.5 bg-slate-950 border border-cyan-500/30 rounded-lg px-2 py-1">
+            <Globe className="h-3.5 w-3.5 text-cyan-400 shrink-0" />
+            <select
+              value={continentFilter}
+              onChange={(e) => handleContinentChange(e.target.value)}
+              aria-label="Filtrar por continente"
+              className="bg-slate-950 text-slate-100 font-medium focus:outline-none cursor-pointer pr-1"
+            >
+              <option value="All">Continente: Todos ({jobs.length})</option>
+              {continentOptions.map((c) => (
+                <option key={c.key} value={c.key}>
+                  {c.label} ({c.count})
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {/* Geographic Filter: Country */}
+          <div className="flex items-center gap-1.5 bg-slate-950 border border-cyan-500/30 rounded-lg px-2 py-1">
+            <MapPin className="h-3.5 w-3.5 text-cyan-400 shrink-0" />
+            <select
+              value={countryFilter}
+              onChange={(e) => setCountryFilter(e.target.value)}
+              aria-label="Filtrar por país"
+              className="bg-slate-950 text-slate-100 font-medium focus:outline-none cursor-pointer pr-1"
+            >
+              <option value="All">País: Todos ({countryOptions.reduce((acc, o) => acc + o.count, 0)})</option>
+              {countryOptions.map((o) => (
+                <option key={o.country} value={o.country}>
+                  {o.flag} {o.country} ({o.count})
+                </option>
+              ))}
+            </select>
+          </div>
+
           <select
             value={domainFilter}
             onChange={(e) => setDomainFilter(e.target.value)}
@@ -337,7 +491,8 @@ export const JobExplorerTable: React.FC<JobExplorerTableProps> = ({
           <button
             onClick={() => {
               setMinScore(0);
-              setEuropeOnly(false);
+              setContinentFilter("All");
+              setCountryFilter("All");
               setInternshipsOnly(false);
               setDomainFilter("All");
               setTierFilter("All");
