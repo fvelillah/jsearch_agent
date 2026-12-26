@@ -256,7 +256,17 @@ export const SettingsReportsView: React.FC<SettingsReportsViewProps> = ({
       const res = await sendReportNow(sweepFirst);
       setReportPreview(res.report_preview);
       await loadReportsData();
-      onNotify(`Reporte generado (${res.jobs_included} vacantes) — Estado: ${res.status}`);
+      if (res.status === "sent") {
+        const chNames = Object.keys(res.channels || {}).map((c) => c.toUpperCase()).join(" + ");
+        onNotify(`Reporte enviado con éxito por ${chNames} (${res.jobs_included} vacantes).`);
+      } else if (res.status === "preview_only") {
+        onNotify("Solo vista previa: activa la casilla 'Activo' en Telegram o WhatsApp y guarda primero.");
+      } else {
+        const errDetail = Object.entries(res.channels || {})
+          .map(([k, v]: [string, any]) => `${k}: ${v?.error || "error"}`)
+          .join(" | ");
+        onNotify(`Error enviando reporte (${res.status}): ${errDetail}`);
+      }
     } catch (err: any) {
       onNotify(`Error enviando reporte: ${err.message}`);
     } finally {

@@ -103,7 +103,7 @@ class DailyReportScheduler:
         self,
         europe_only: Optional[bool] = None,
         min_score: Optional[int] = None,
-        limit: int = 8,
+        limit: int = 5,
         use_gemini_intro: bool = True,
     ) -> tuple[str, int]:
         eu_only = settings.DAILY_REPORT_EUROPE_ONLY if europe_only is None else europe_only

@@ -179,14 +179,22 @@ async def detect_telegram_chat_id(bot_token: Optional[str] = Query(None)):
 
 @app.post("/api/config/messaging/test/{channel}")
 async def test_messaging_channel(channel: str):
+    from backend.config import save_runtime_overrides
+
     test_msg = (
         "✅ jsearch agent v2 conectado correctamente!\n"
         "Recibirás tu reporte diario de ofertas de Robótica y Physical AI en Europa por este canal."
     )
     if channel == "telegram":
-        return await dispatcher.send_telegram(test_msg)
+        res = await dispatcher.send_telegram(test_msg)
+        if res.get("ok"):
+            save_runtime_overrides({"TELEGRAM_ENABLED": True})
+        return res
     if channel == "whatsapp":
-        return await dispatcher.send_whatsapp(test_msg)
+        res = await dispatcher.send_whatsapp(test_msg)
+        if res.get("ok"):
+            save_runtime_overrides({"WHATSAPP_ENABLED": True})
+        return res
     raise HTTPException(status_code=400, detail="Canal inválido (usa 'telegram' o 'whatsapp')")
 
 

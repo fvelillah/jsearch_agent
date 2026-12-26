@@ -1,3 +1,4 @@
+import asyncio
 import logging
 from typing import Any, Dict, List, Optional
 from urllib.parse import quote_plus
@@ -88,6 +89,14 @@ class NotificationDispatcher:
 
         if updates:
             save_runtime_overrides(updates)
+        # Auto-enable channel if user just saved credentials and didn't explicitly disable it
+        auto_updates: Dict[str, Any] = {}
+        if "whatsapp_enabled" not in payload and self.is_whatsapp_configured():
+            auto_updates["WHATSAPP_ENABLED"] = True
+        if "telegram_enabled" not in payload and self.is_telegram_configured():
+            auto_updates["TELEGRAM_ENABLED"] = True
+        if auto_updates:
+            save_runtime_overrides(auto_updates)
         return self.get_config_status()
 
     async def detect_telegram_chat_id(self, bot_token_override: Optional[str] = None) -> Dict[str, Any]:
@@ -167,25 +176,42 @@ class NotificationDispatcher:
         if not phone or not apikey:
             return {"ok": False, "channel": "whatsapp", "provider": "callmebot", "error": "Falta teléfono o API key de CallMeBot."}
 
-        # CallMeBot works cleanly with messages <= 1500 chars per request
-        chunks = self._split_message(message, max_len=1400)
+        # Keep each GET query safely under URL length limits (~750 raw chars -> ~1500 encoded bytes)
+        # and pause between chunks so CallMeBot does not drop/rate-limit back-to-back messages.
+        chunks = self._split_message(message, max_len=750)
+        responses: List[str] = []
         try:
-            async with httpx.AsyncClient(timeout=20.0) as client:
-                for chunk in chunks:
+            async with httpx.AsyncClient(timeout=25.0) as client:
+                for idx, chunk in enumerate(chunks):
+                    if idx > 0:
+                        await asyncio.sleep(4.5)
+                    header = f"[{idx + 1}/{len(chunks)}]\n" if len(chunks) > 1 else ""
+                    payload_text = f"{header}{chunk}"
                     url = (
                         f"https://api.callmebot.com/whatsapp.php"
-                        f"?phone={quote_plus(phone)}&text={quote_plus(chunk)}&apikey={quote_plus(apikey)}"
+                        f"?phone={quote_plus(phone)}&text={quote_plus(payload_text)}&apikey={quote_plus(apikey)}"
                     )
                     res = await client.get(url)
-                    if res.status_code >= 400 or "error" in res.text.lower()[:80]:
+                    body_preview = res.text.strip()[:220]
+                    logger.info(f"CallMeBot chunk {idx + 1}/{len(chunks)} -> HTTP {res.status_code}: {body_preview}")
+                    responses.append(body_preview)
+                    body_l = body_preview.lower()
+                    if res.status_code >= 400 or "apikey is invalid" in body_l or "error:" in body_l or "not authorized" in body_l:
                         return {
                             "ok": False,
                             "channel": "whatsapp",
                             "provider": "callmebot",
-                            "error": res.text.strip()[:200],
+                            "error": body_preview,
                         }
-            return {"ok": True, "channel": "whatsapp", "provider": "callmebot", "chunks_sent": len(chunks)}
+            return {
+                "ok": True,
+                "channel": "whatsapp",
+                "provider": "callmebot",
+                "chunks_sent": len(chunks),
+                "provider_response": responses[-1] if responses else "OK",
+            }
         except Exception as e:
+            logger.error(f"CallMeBot delivery exception: {e}")
             return {"ok": False, "channel": "whatsapp", "provider": "callmebot", "error": str(e)}
 
     async def _send_whatsapp_twilio(self, message: str) -> Dict[str, Any]:
@@ -261,14 +287,14 @@ class NotificationDispatcher:
         attempted = 0
         succeeded = 0
 
-        if settings.TELEGRAM_ENABLED:
+        if settings.TELEGRAM_ENABLED and self.is_telegram_configured():
             attempted += 1
             r = await self.send_telegram(report_text)
             results["telegram"] = r
             if r.get("ok"):
                 succeeded += 1
 
-        if settings.WHATSAPP_ENABLED:
+        if settings.WHATSAPP_ENABLED and self.is_whatsapp_configured():
             attempted += 1
             r = await self.send_whatsapp(report_text)
             results["whatsapp"] = r
