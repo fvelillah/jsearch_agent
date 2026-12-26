@@ -6,6 +6,7 @@ export interface Evaluation {
   missing_skills: string[];
   red_flags: string[];
   reasoning_summary: string;
+  evaluated_by: string;
 }
 
 export interface CVTailoring {
@@ -23,6 +24,9 @@ export interface Job {
   domain_category: string;
   location: string;
   location_type: string;
+  country_region: string;
+  is_europe: boolean;
+  is_internship: boolean;
   url: string;
   source: string;
   description: string;
@@ -32,12 +36,71 @@ export interface Job {
   cv_tailoring?: CVTailoring;
 }
 
-export interface ModelConfig {
-  active_provider: "local" | "api" | "hybrid";
-  active_model_name: string;
-  ollama_online: boolean;
-  ollama_models: string[];
-  api_providers_available: string[];
+export interface DashboardStats {
+  total_jobs: number;
+  europe_jobs: number;
+  high_match_jobs: number;
+  internship_jobs: number;
+  saved_or_applied: number;
+  avg_match_score: number;
+}
+
+export interface GeminiConfig {
+  provider: string;
+  auth_mode: "api_key" | "vertex_adc";
+  configured: boolean;
+  has_api_key: boolean;
+  api_key_masked: string;
+  active_model: string;
+  available_models: string[];
+  use_search_grounding: boolean;
+  cloud_project: string;
+  cloud_location: string;
+}
+
+export interface MessagingConfig {
+  telegram: {
+    enabled: boolean;
+    has_bot_token: boolean;
+    bot_token_masked: string;
+    chat_id: string;
+    configured: boolean;
+  };
+  whatsapp: {
+    enabled: boolean;
+    provider: "callmebot" | "twilio" | "meta";
+    callmebot_phone: string;
+    has_callmebot_apikey: boolean;
+    twilio_sid_masked: string;
+    has_twilio_token: boolean;
+    twilio_from: string;
+    twilio_to: string;
+    meta_phone_id: string;
+    has_meta_token: boolean;
+    meta_to: string;
+    configured: boolean;
+  };
+}
+
+export interface SchedulerConfig {
+  enabled: boolean;
+  time: string;
+  timezone: string;
+  europe_only: boolean;
+  min_score: number;
+  auto_sweep: boolean;
+  next_run_iso: string | null;
+  scheduler_running: boolean;
+}
+
+export interface ReportLogItem {
+  id: number;
+  trigger_type: string;
+  status: string;
+  jobs_included: number;
+  channels: Record<string, any>;
+  report_preview: string;
+  created_at: string;
 }
 
 export interface ChatMessage {
@@ -45,18 +108,5 @@ export interface ChatMessage {
   role: "user" | "assistant" | "system";
   content: string;
   timestamp: string;
-  toolEvent?: {
-    tool: string;
-    input?: string;
-    output?: string;
-    status: "running" | "completed";
-  };
-  jobCard?: {
-    id?: number;
-    title: string;
-    company: string;
-    score?: number;
-    url?: string;
-  };
+  modelUsed?: string;
 }
-

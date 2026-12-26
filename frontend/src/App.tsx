@@ -1,83 +1,118 @@
-import React, { useEffect, useState } from "react";
-import { NavbarModelSelector } from "./components/NavbarModelSelector";
-import { FeedView } from "./components/FeedView";
-import { ChatView } from "./components/ChatView";
-import { TableView } from "./components/TableView";
+import React, { useCallback, useEffect, useState } from "react";
+import { TopNavbar, AppView } from "./components/TopNavbar";
+import { DashboardFeedView } from "./components/DashboardFeedView";
+import { AgentChatView } from "./components/AgentChatView";
+import { JobExplorerTable } from "./components/JobExplorerTable";
 import { JobDetailDrawer } from "./components/JobDetailDrawer";
-import { Job, ModelConfig } from "./types";
-import { 
-  fetchJobs, 
-  fetchModelConfig, 
-  triggerSweep, 
-  updateJobStatus, 
-  updateModelConfig 
+import { SettingsReportsView } from "./components/SettingsReportsView";
+import {
+  DashboardStats,
+  GeminiConfig,
+  Job,
+  MessagingConfig,
+  SchedulerConfig,
+} from "./types";
+import {
+  fetchGeminiConfig,
+  fetchJobs,
+  fetchMessagingConfig,
+  fetchSchedulerConfig,
+  fetchStats,
+  triggerSweep,
+  updateGeminiConfig,
+  updateJobStatus,
 } from "./api/client";
 
 export const App: React.FC = () => {
-  const [currentView, setCurrentView] = useState<"feed" | "chat" | "table">("feed");
+  const [currentView, setCurrentView] = useState<AppView>("feed");
   const [jobs, setJobs] = useState<Job[]>([]);
-  const [modelConfig, setModelConfig] = useState<ModelConfig | null>(null);
+  const [stats, setStats] = useState<DashboardStats | null>(null);
+  const [geminiConfig, setGeminiConfig] = useState<GeminiConfig | null>(null);
+  const [messagingConfig, setMessagingConfig] = useState<MessagingConfig | null>(null);
+  const [schedulerConfig, setSchedulerConfig] = useState<SchedulerConfig | null>(null);
+
   const [selectedJobForDrawer, setSelectedJobForDrawer] = useState<Job | null>(null);
   const [activeJobForChat, setActiveJobForChat] = useState<Job | null>(null);
   const [isSweeping, setIsSweeping] = useState(false);
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
 
-  const loadData = async () => {
-    try {
-      const [fetchedJobs, cfg] = await Promise.all([
-        fetchJobs({ limit: 150 }),
-        fetchModelConfig(),
-      ]);
-      setJobs(fetchedJobs);
-      setModelConfig(cfg);
-    } catch (err) {
-      console.error("Error loading initial data:", err);
-    }
+  const notify = (msg: string) => {
+    setToast(msg);
+    setTimeout(() => setToast(null), 4500);
   };
 
-  useEffect(() => {
-    loadData();
+  const refreshAll = useCallback(async () => {
+    try {
+      const [j, st, gem, msg, sched] = await Promise.all([
+        fetchJobs({ limit: 200 }),
+        fetchStats(),
+        fetchGeminiConfig(),
+        fetchMessagingConfig(),
+        fetchSchedulerConfig(),
+      ]);
+      setJobs(j);
+      setStats(st);
+      setGeminiConfig(gem);
+      setMessagingConfig(msg);
+      setSchedulerConfig(sched);
+    } catch (err) {
+      console.error("Failed loading dashboard state:", err);
+    }
   }, []);
 
-  const showToast = (msg: string) => {
-    setToastMessage(msg);
-    setTimeout(() => setToastMessage(null), 4000);
+  const refreshConfigsOnly = useCallback(async () => {
+    try {
+      const [gem, msg, sched] = await Promise.all([
+        fetchGeminiConfig(),
+        fetchMessagingConfig(),
+        fetchSchedulerConfig(),
+      ]);
+      setGeminiConfig(gem);
+      setMessagingConfig(msg);
+      setSchedulerConfig(sched);
+    } catch (err) {
+      console.error(err);
+    }
+  }, []);
+
+  useEffect(() => {
+    refreshAll();
+  }, [refreshAll]);
+
+  const handleChangeGeminiModel = async (modelName: string) => {
+    try {
+      const updated = await updateGeminiConfig({ model_name: modelName });
+      setGeminiConfig(updated);
+      notify(`Modelo Google Gemini activo: ${updated.active_model}`);
+    } catch (err: any) {
+      notify(`Error cambiando modelo Gemini: ${err.message}`);
+    }
   };
 
   const handleTriggerSweep = async () => {
     setIsSweeping(true);
     try {
-      const res = await triggerSweep();
-      showToast(res.message);
-      await loadData();
+      const res = await triggerSweep({ europe_only: false, include_web_search: true, max_new_jobs: 35 });
+      notify(res.message);
+      await refreshAll();
     } catch (err: any) {
-      showToast(`Error al ejecutar barrido: ${err.message}`);
+      notify(`Error en barrido: ${err.message}`);
     } finally {
       setIsSweeping(false);
-    }
-  };
-
-  const handleUpdateModel = async (provider: "local" | "api" | "hybrid", modelName?: string) => {
-    try {
-      const updated = await updateModelConfig(provider, modelName);
-      setModelConfig(updated);
-      showToast(`Modelo actualizado: ${provider.toUpperCase()} (${updated.active_model_name})`);
-    } catch (err: any) {
-      showToast(`Error al cambiar modelo: ${err.message}`);
     }
   };
 
   const handleUpdateStatus = async (jobId: number, status: string) => {
     try {
       await updateJobStatus(jobId, status);
-      setJobs((prev) =>
-        prev.map((j) => (j.id === jobId ? { ...j, status: status as any } : j))
-      );
+      setJobs((prev) => prev.map((j) => (j.id === jobId ? { ...j, status: status as any } : j)));
       if (selectedJobForDrawer?.id === jobId) {
         setSelectedJobForDrawer((prev) => (prev ? { ...prev, status: status as any } : null));
       }
-    } catch (err: any) {
-      console.error("Error updating job status:", err);
+      const st = await fetchStats();
+      setStats(st);
+    } catch (err) {
+      console.error(err);
     }
   };
 
@@ -87,66 +122,73 @@ export const App: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-[#090d16] text-slate-100 flex flex-col font-sans">
-      
-      {/* Top Fixed Bar with Model Switcher & Sweep Button */}
-      <NavbarModelSelector
+    <div className="min-h-screen bg-[#090d16] text-slate-100 flex flex-col">
+      <TopNavbar
         currentView={currentView}
         onSelectView={setCurrentView}
-        modelConfig={modelConfig}
-        onUpdateModel={handleUpdateModel}
+        geminiConfig={geminiConfig}
+        schedulerConfig={schedulerConfig}
+        onChangeGeminiModel={handleChangeGeminiModel}
         onTriggerSweep={handleTriggerSweep}
         isSweeping={isSweeping}
-        totalJobs={jobs.length}
+        totalJobs={stats?.total_jobs ?? jobs.length}
       />
 
-      {/* Floating Toast Notification */}
-      {toastMessage && (
-        <div className="fixed bottom-6 right-6 z-50 bg-slate-900 border border-cyan-500/40 text-slate-100 px-4 py-3 rounded-xl shadow-2xl text-xs font-semibold flex items-center gap-2.5 animate-in fade-in slide-in-from-bottom-2">
-          <span className="h-2 w-2 rounded-full bg-cyan-400 animate-pulse" />
-          <span>{toastMessage}</span>
+      {toast && (
+        <div className="fixed bottom-6 right-6 z-50 max-w-md bg-slate-900 border border-cyan-500/40 text-slate-100 px-4 py-3 rounded-xl shadow-2xl text-xs font-semibold flex items-center gap-2.5">
+          <span className="h-2 w-2 rounded-full bg-cyan-400 animate-pulse shrink-0" />
+          <span>{toast}</span>
         </div>
       )}
 
-      {/* Main Content Area */}
       <main className="flex-1">
         {currentView === "feed" && (
-          <FeedView
+          <DashboardFeedView
             jobs={jobs}
+            stats={stats}
             onOpenInChat={handleOpenInChat}
             onUpdateStatus={handleUpdateStatus}
             onSelectJobForDetail={setSelectedJobForDrawer}
+            onRefreshAll={refreshAll}
+            onNotify={notify}
           />
         )}
 
         {currentView === "chat" && (
-          <ChatView
+          <AgentChatView
             activeJob={activeJobForChat}
             onClearActiveJob={() => setActiveJobForChat(null)}
-            onJobAddedToTable={loadData}
+            onJobsUpdated={refreshAll}
           />
         )}
 
         {currentView === "table" && (
-          <TableView
+          <JobExplorerTable
             jobs={jobs}
             onSelectJobForDetail={setSelectedJobForDrawer}
             onUpdateStatus={handleUpdateStatus}
           />
         )}
+
+        {currentView === "settings" && (
+          <SettingsReportsView
+            geminiConfig={geminiConfig}
+            messagingConfig={messagingConfig}
+            schedulerConfig={schedulerConfig}
+            onRefreshConfigs={refreshConfigsOnly}
+            onNotify={notify}
+          />
+        )}
       </main>
 
-      {/* Slide-over Job Detail Drawer */}
       <JobDetailDrawer
         job={selectedJobForDrawer}
         onClose={() => setSelectedJobForDrawer(null)}
         onUpdateStatus={handleUpdateStatus}
         onOpenInChat={handleOpenInChat}
       />
-
     </div>
   );
 };
 
 export default App;
-

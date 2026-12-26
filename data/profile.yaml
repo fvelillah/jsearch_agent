@@ -1,5 +1,5 @@
-candidate_summary: 
-  Ingeniero en Mecatrónica y MSc en Ingeniería Informática (Automatización y Sistemas Ciberfísicos Inteligentes).
+candidate_summary: >
+  Ingeniero en Mecatrónica y MSc en Ingeniería Informática (Automatización y Sistemas Ciberfísicos Inteligentes, Politecnico di Torino).
   Experiencia en robótica móvil autónoma, sistemas de control (LQR, Kalman Filters, MATLAB/Simulink),
   sistemas embebidos (C/C++, ARM), visión artificial / deep learning (PyTorch) y arquitecturas multi-agente con LLMs (LangGraph, MCP, Qdrant).
 
@@ -12,35 +12,66 @@ target_domains:
 
 target_roles:
   - "Robotics Software Engineer"
+  - "Robotics Intern / Working Student"
   - "Physical AI Engineer"
   - "Control Systems Engineer"
-  - "Mechatronics / Powertrain Design Engineer"
+  - "Mechatronics / Embedded Robotics Engineer"
   - "Autonomous Systems Engineer"
   - "AI Agent / Multi-Agent Systems Engineer"
 
 core_skills:
-  languages: ["Python", "C", "C++", "MATLAB"]
-  tools_and_frameworks: ["Simulink", "ROS/ROS2", "LangGraph", "Model Context Protocol (MCP)", "Qdrant", "PyTorch", "Docker", "Linux", "Git"]
-  engineering: ["State Feedback Control", "Kalman Filtering", "Embedded Systems", "Mechatronic Design", "Fleet Infrastructure"]
+  languages: ["Python", "C", "C++", "MATLAB", "TypeScript"]
+  tools_and_frameworks: ["Simulink", "ROS/ROS2", "Micro-ROS", "LangGraph", "MCP", "Qdrant", "PyTorch", "Docker", "Linux", "Git"]
+  engineering: ["State Feedback Control", "Kalman Filtering", "Embedded Systems", "Mechatronic Design", "Fleet Infrastructure", "Computer Vision"]
 
 seed_companies:
+  # Verified live ATS boards prioritized for Europe + top global Physical AI labs
   greenhouse_boards:
-    - "figureai"
-    - "bostondynamics"
-    - "agilityrobotics"
-    - "sanctuaryai"
-    - "skildai"
-    - "waymo"
+    - "helsing"          # Munich, London, Paris (Europe Defense & Autonomous AI)
+    - "dexory"           # London, UK (Autonomous warehouse robotics)
+    - "figureai"         # Humanoid robotics & Physical AI
+    - "agilityrobotics"  # Humanoid & mobile manipulation
+    - "waymo"            # London, Zurich, US (Autonomous driving & robotics)
   ashby_boards:
+    - "wayve"            # London, Munich, Europe (Embodied AI)
+    - "1x"               # Moss/Oslo, Norway & US (Humanoid robotics)
     - "physicalintelligence"
-    - "1x"
-  custom_monitors:
-    - "Tesla (Optimus / Autopilot / Robotics)"
-    - "NVIDIA (Isaac / GEAR / Physical AI)"
-    - "Comau"
-    - "ABB Robotics"
+    - "sunday"
+  lever_boards:
+    - "anybotics"        # Zurich, Switzerland (Legged autonomous robots)
 
 search_preferences:
+  europe_priority: true
   min_match_score_for_feed: 70
-  preferred_locations: ["Italy", "Turin", "Milan", "Europe", "Switzerland", "Germany", "Greece", "Remote"]
-  exclude_keywords: ["10+ years", "Principal Staff", "PHP", "Ruby on Rails", "Sales Executive"]
+  preferred_locations:
+    - "Italy"
+    - "Turin"
+    - "Milan"
+    - "Switzerland"
+    - "Zurich"
+    - "Germany"
+    - "Munich"
+    - "Berlin"
+    - "United Kingdom"
+    - "London"
+    - "France"
+    - "Paris"
+    - "Netherlands"
+    - "Norway"
+    - "Oslo"
+    - "Spain"
+    - "Greece"
+    - "Europe"
+    - "Remote"
+  exclude_keywords:
+    - "10+ years"
+    - "Principal Staff"
+    - "VP of"
+    - "Chief Financial"
+    - "Accounts Payable"
+    - "Account Executive"
+    - "Sales Executive"
+    - "PHP"
+    - "Ruby on Rails"
+    - "Recruiter"
+    - "Legal Counsel"

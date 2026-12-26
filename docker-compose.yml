@@ -1,9 +1,7 @@
-version: "3.8"
-
 services:
   qdrant:
     image: qdrant/qdrant:v1.11.0
-    container_name: jsearch_qdrant
+    container_name: jsearch_v2_qdrant
     ports:
       - "6333:6333"
       - "6334:6334"
@@ -15,12 +13,11 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.backend
-    container_name: jsearch_backend
+    container_name: jsearch_v2_backend
     ports:
       - "8000:8000"
     environment:
       - QDRANT_URL=http://qdrant:6333
-      - ACTIVE_PROVIDER=hybrid
     volumes:
       - ./data:/app/data
       - ./.env:/app/.env
@@ -32,10 +29,9 @@ services:
     build:
       context: ./frontend
       dockerfile: Dockerfile.frontend
-    container_name: jsearch_frontend
+    container_name: jsearch_v2_frontend
     ports:
       - "5173:5173"
     depends_on:
       - backend
     restart: unless-stopped
-

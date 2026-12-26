@@ -3,14 +3,7 @@ from datetime import datetime
 from enum import Enum
 from typing import Any, Dict, List, Optional
 from pydantic import BaseModel, Field
-from sqlalchemy import (
-    Column,
-    DateTime,
-    ForeignKey,
-    Integer,
-    String,
-    Text,
-)
+from sqlalchemy import Boolean, Column, DateTime, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import declarative_base, relationship
 
 Base = declarative_base()
@@ -30,14 +23,15 @@ class CompanyTier(str, Enum):
     BIG_TECH = "Big Tech"
     HIGH_GROWTH_STARTUP = "High-Growth Startup"
     INDUSTRIAL_LEADER = "Industrial Leader"
+    RESEARCH_LAB = "Research Lab"
     TRADITIONAL = "Traditional"
 
 
 class SeniorityFit(str, Enum):
+    INTERN_STUDENT = "Intern/Student"
     ENTRY_JUNIOR = "Entry/Junior"
     MID_LEVEL = "Mid-Level"
     SENIOR = "Senior"
-    LEAD_PRINCIPAL = "Lead/Principal"
     MISMATCH = "Mismatch"
 
 
@@ -49,7 +43,7 @@ class JobStatus(str, Enum):
     REJECTED = "rejected"
 
 
-# --- SQLALCHEMY MODELS ---
+# --- SQLALCHEMY ORM MODELS ---
 class Job(Base):
     __tablename__ = "jobs"
 
@@ -59,17 +53,18 @@ class Job(Base):
     company = Column(String(255), nullable=False, index=True)
     company_tier = Column(String(50), default=CompanyTier.HIGH_GROWTH_STARTUP.value)
     domain_category = Column(String(50), default=JobDomain.PHYSICAL_AI.value)
-    location = Column(String(255), default="Remote")
-    location_type = Column(String(50), default="Remote")  # Remote, Hybrid, Onsite
+    location = Column(String(255), default="Europe")
+    location_type = Column(String(50), default="Hybrid")  # Remote, Hybrid, Onsite
+    country_region = Column(String(100), default="Europe", index=True)
+    is_europe = Column(Boolean, default=True, index=True)
+    is_internship = Column(Boolean, default=False, index=True)
     url = Column(Text, nullable=False)
-    source = Column(String(50), default="direct")  # greenhouse, lever, ashby, jobspy, custom
+    source = Column(String(50), default="ats")  # greenhouse, lever, ashby, web_search, jobspy, direct_url
     description = Column(Text, nullable=False)
-    raw_html = Column(Text, nullable=True)
     status = Column(String(30), default=JobStatus.NEW.value, index=True)
     created_at = Column(DateTime, default=datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
 
-    # Relationships
     evaluation = relationship("Evaluation", back_populates="job", uselist=False, cascade="all, delete-orphan")
     cv_tailoring = relationship("CVTailoring", back_populates="job", uselist=False, cascade="all, delete-orphan")
 
@@ -86,6 +81,7 @@ class Evaluation(Base):
     missing_skills_json = Column(Text, default="[]")
     red_flags_json = Column(Text, default="[]")
     reasoning_summary = Column(Text, nullable=False)
+    evaluated_by = Column(String(64), default="gemini")
     created_at = Column(DateTime, default=datetime.utcnow)
 
     job = relationship("Job", back_populates="evaluation")
@@ -97,10 +93,6 @@ class Evaluation(Base):
         except Exception:
             return []
 
-    @matched_skills.setter
-    def matched_skills(self, value: List[str]):
-        self.matched_skills_json = json.dumps(value or [])
-
     @property
     def missing_skills(self) -> List[str]:
         try:
@@ -108,20 +100,12 @@ class Evaluation(Base):
         except Exception:
             return []
 
-    @missing_skills.setter
-    def missing_skills(self, value: List[str]):
-        self.missing_skills_json = json.dumps(value or [])
-
     @property
     def red_flags(self) -> List[str]:
         try:
             return json.loads(self.red_flags_json or "[]")
         except Exception:
             return []
-
-    @red_flags.setter
-    def red_flags(self, value: List[str]):
-        self.red_flags_json = json.dumps(value or [])
 
 
 class CVTailoring(Base):
@@ -138,38 +122,40 @@ class CVTailoring(Base):
     job = relationship("Job", back_populates="cv_tailoring")
 
 
-class ChatMessage(Base):
-    __tablename__ = "chat_messages"
+class ReportLog(Base):
+    __tablename__ = "report_logs"
 
     id = Column(Integer, primary_key=True, autoincrement=True)
-    session_id = Column(String(64), index=True, default="default")
-    role = Column(String(20), nullable=False)  # user, assistant, system, tool
-    content = Column(Text, nullable=False)
-    metadata_json = Column(Text, default="{}")
+    trigger_type = Column(String(30), default="manual")  # scheduled | manual | chat
+    channels_json = Column(Text, default="{}")
+    jobs_included = Column(Integer, default=0)
+    report_preview = Column(Text, nullable=False)
+    status = Column(String(30), default="sent")  # sent | partial | failed | preview_only
     created_at = Column(DateTime, default=datetime.utcnow)
 
 
-# --- PYDANTIC SCHEMAS (STRUCTURED OUTPUTS & DTOs) ---
+# --- PYDANTIC STRUCTURED OUTPUTS (GEMINI) ---
 class JobEvaluation(BaseModel):
-    match_score: int = Field(ge=0, le=100, description="Overall compatibility score from 0 to 100 based strictly on CV and requirements alignment")
-    domain_category: JobDomain = Field(description="Primary engineering domain of the position")
-    company_tier: CompanyTier = Field(description="Market tier and maturity of the employer")
-    seniority_fit: SeniorityFit = Field(description="Seniority alignment with candidate profile")
-    matched_skills: List[str] = Field(default_factory=list, description="Technologies and core qualifications the candidate possesses that match this job")
-    missing_skills: List[str] = Field(default_factory=list, description="Requirements or skills mentioned in the job that are not clearly demonstrated in candidate's CV")
-    red_flags: List[str] = Field(default_factory=list, description="Potential blockers, strict years requirements mismatch, or non-target tech stacks")
-    reasoning_summary: str = Field(description="Concise 2-3 sentence technical justification of the score and suitability")
+    match_score: int = Field(ge=0, le=100, description="Compatibility score 0-100 against candidate CV and profile")
+    domain_category: JobDomain = Field(description="Primary engineering domain")
+    company_tier: CompanyTier = Field(description="Market tier of the company")
+    seniority_fit: SeniorityFit = Field(description="Seniority match with candidate (MSc student / entry robotics engineer)")
+    matched_skills: List[str] = Field(default_factory=list, description="Exact matching skills from candidate CV")
+    missing_skills: List[str] = Field(default_factory=list, description="Key required skills missing from CV")
+    red_flags: List[str] = Field(default_factory=list, description="Blockers such as 8+ years experience or non-EU onsite restrictions")
+    reasoning_summary: str = Field(description="Concise 2-3 sentence technical assessment in Spanish")
 
 
 class CVTailoringOutput(BaseModel):
-    target_role: str = Field(description="Target job title being tailored for")
-    tailored_summary: str = Field(description="Custom professional summary highlighting relevant mechatronics, robotics, or AI competencies")
-    highlighted_projects: List[Dict[str, str]] = Field(default_factory=list, description="Selected candidate projects with specific angles and impact metrics to emphasize")
-    key_skills_to_emphasize: List[str] = Field(default_factory=list, description="Specific libraries, algorithms, and tools to place prominently")
-    recommended_pitch: str = Field(description="Short elevator pitch for recruiters or engineering managers")
-    cover_letter_snippet: str = Field(description="Introductory paragraph for cold outreach or cover letter")
+    target_role: str
+    tailored_summary: str
+    highlighted_projects: List[Dict[str, str]] = Field(default_factory=list)
+    key_skills_to_emphasize: List[str] = Field(default_factory=list)
+    recommended_pitch: str
+    cover_letter_snippet: str
 
 
+# --- API DTOs ---
 class EvaluationOut(BaseModel):
     match_score: int
     domain_category: str
@@ -178,6 +164,7 @@ class EvaluationOut(BaseModel):
     missing_skills: List[str]
     red_flags: List[str]
     reasoning_summary: str
+    evaluated_by: str = "gemini"
 
 
 class CVTailoringOut(BaseModel):
@@ -195,6 +182,9 @@ class JobOut(BaseModel):
     domain_category: str
     location: str
     location_type: str
+    country_region: str
+    is_europe: bool
+    is_internship: bool
     url: str
     source: str
     description: str
@@ -210,21 +200,52 @@ class JobDetailOut(JobOut):
     cv_tailoring: Optional[CVTailoringOut] = None
 
 
+class DashboardStats(BaseModel):
+    total_jobs: int
+    europe_jobs: int
+    high_match_jobs: int
+    internship_jobs: int
+    saved_or_applied: int
+    avg_match_score: float
+
+
 class StatusUpdateInput(BaseModel):
     status: JobStatus
 
 
-class ModelConfigResponse(BaseModel):
-    active_provider: str
-    active_model_name: str
-    ollama_online: bool
-    ollama_models: List[str]
-    api_providers_available: List[str]
-
-
-class ModelConfigUpdate(BaseModel):
-    provider: str
+class GeminiConfigUpdate(BaseModel):
+    auth_mode: Optional[str] = None  # "api_key" | "vertex_adc"
+    api_key: Optional[str] = None
     model_name: Optional[str] = None
+    use_search_grounding: Optional[bool] = None
+    cloud_project: Optional[str] = None
+    cloud_location: Optional[str] = None
+
+
+class MessagingConfigUpdate(BaseModel):
+    telegram_enabled: Optional[bool] = None
+    telegram_bot_token: Optional[str] = None
+    telegram_chat_id: Optional[str] = None
+    whatsapp_enabled: Optional[bool] = None
+    whatsapp_provider: Optional[str] = None  # "callmebot" | "twilio" | "meta"
+    whatsapp_callmebot_phone: Optional[str] = None
+    whatsapp_callmebot_apikey: Optional[str] = None
+    whatsapp_twilio_sid: Optional[str] = None
+    whatsapp_twilio_token: Optional[str] = None
+    whatsapp_twilio_from: Optional[str] = None
+    whatsapp_twilio_to: Optional[str] = None
+    whatsapp_meta_phone_id: Optional[str] = None
+    whatsapp_meta_token: Optional[str] = None
+    whatsapp_meta_to: Optional[str] = None
+
+
+class SchedulerConfigUpdate(BaseModel):
+    enabled: Optional[bool] = None
+    time: Optional[str] = None  # "HH:MM"
+    timezone: Optional[str] = None
+    europe_only: Optional[bool] = None
+    min_score: Optional[int] = None
+    auto_sweep: Optional[bool] = None
 
 
 class ChatRequest(BaseModel):
@@ -237,9 +258,13 @@ class AnalyzeUrlRequest(BaseModel):
     url: str
 
 
-class SweepTriggerResponse(BaseModel):
-    status: str
-    message: str
-    jobs_found: int = 0
-    jobs_added: int = 0
+class WebSearchRequest(BaseModel):
+    query: str
+    location: str = "Europe"
+    max_results: int = 8
 
+
+class SweepRequest(BaseModel):
+    europe_only: bool = True
+    include_web_search: bool = True
+    max_new_jobs: int = 40
