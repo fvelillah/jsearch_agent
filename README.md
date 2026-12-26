@@ -36,7 +36,7 @@ Abre la pestaña **Gemini & Alertas** en el Dashboard:
    - Envía `/start` a tu nuevo bot.
    - Pega el token en el Dashboard y pulsa **Detectar ID** → **Guardar Telegram** → **Enviar Prueba**.
 2. **WhatsApp (opción más rápida — CallMeBot gratis):**
-   - Guarda `+34 644 71 98 39` en tus contactos y envíale por WhatsApp: `I allow callmebot to send me messages`.
+   - Guarda `+34 644 91 07 79` en tus contactos (verifica el número vigente en [callmebot.com](https://www.callmebot.com/blog/free-api-whatsapp-messages/)) y envíale por WhatsApp: `I allow callmebot to send me messages`.
    - Ingresa tu número (`+39...`) y la API Key que te responda → **Guardar WhatsApp** → **Enviar Prueba**.
    - *(También soporta Twilio WhatsApp y Meta WhatsApp Cloud API).*
 3. **Reporte Diario Automático:**

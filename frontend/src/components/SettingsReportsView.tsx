@@ -538,7 +538,9 @@ export const SettingsReportsView: React.FC<SettingsReportsViewProps> = ({
           {waProvider === "callmebot" && (
             <div className="space-y-2.5">
               <p className="text-[11px] text-slate-400 bg-slate-950/80 border border-slate-800 p-2.5 rounded-xl">
-                Paso rápido: Guarda <strong className="text-emerald-300">+34 644 71 98 39</strong> en tus contactos y envíale por WhatsApp:{" "}
+                Paso rápido: Guarda <strong className="text-emerald-300">+34 644 91 07 79</strong> en tus contactos (verifica el número vigente en{" "}
+                <a href="https://www.callmebot.com/blog/free-api-whatsapp-messages/" target="_blank" rel="noreferrer" className="text-cyan-400 underline">callmebot.com</a>
+                ) y envíale por WhatsApp:{" "}
                 <code className="text-cyan-300">I allow callmebot to send me messages</code> para recibir tu API key gratis.
               </p>
               <div className="grid grid-cols-2 gap-2.5">
