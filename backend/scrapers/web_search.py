@@ -44,10 +44,8 @@ class WebJobSearcher:
                 title = (hit.get("title") or "").strip()
                 href = (hit.get("href") or "").strip()
                 body = (hit.get("body") or "").strip()
-                if not title or not href:
+                if not title or not href or not href.startswith("http"):
                     continue
-                if href.startswith("/"):
-                    href = f"https://duckduckgo.com{href}"
                 results.append({
                     "title": title,
                     "url": href,
