@@ -124,49 +124,30 @@ def _persist_evaluated_job(raw: Dict[str, Any], cv_text: str, profile_text: str,
 @tool
 def web_search_europe_jobs(query: str, location: str = "Europe", max_results: int = 6) -> str:
     """
-    [Web Scout Agent] Searches the live internet (DuckDuckGo + JobSpy Europe) for robotics,
-    Physical AI, control, or internship job openings, evaluates them against Fernando's CV
-    using Gemini, saves them to the Dashboard database, and returns a structured summary.
+    [Web Scout Agent] Searches real company ATS portals on the live internet (Ashby, Greenhouse,
+    Lever, Workable) for robotics, Physical AI, control, or internship job openings, verifies every
+    URL returns HTTP 200 with a real hiring company, evaluates them against Fernando's CV using
+    Gemini, saves them to the Dashboard database, and returns a structured summary.
     """
     cv_text, profile_text, _ = load_cv_and_profile()
-    q_clean = query.strip()
-    search_query = q_clean if location.lower() in q_clean.lower() else f"{q_clean} {location}"
-    if not any(w in search_query.lower() for w in ("job", "intern", "career", "hiring", "role", "vacancy")):
-        search_query = f"{search_query} jobs"
 
-    # 1. Live Internet Search (DDGS) with concise retry if query was too specific
-    web_hits = web_searcher.search_web_sync(search_query, max_results=max_results)
-    if not web_hits:
-        short_q = " ".join(q_clean.split()[:4])
-        web_hits = web_searcher.search_web_sync(f"{short_q} {location} jobs", max_results=max_results)
-    raw_jobs = web_searcher.convert_web_hits_to_raw_jobs(web_hits, default_location=location)
+    # 1. Live verified ATS web search (only real company job postings with verified HTTP 200 links)
+    raw_jobs = web_searcher.search_verified_ats_jobs_sync(
+        query=query,
+        location=location,
+        max_results=max_results,
+    )
 
     # 2. Optional Gemini Search Grounding notes (if user enabled billed search grounding)
     grounding_notes = web_searcher.search_gemini_grounding_sync(
-        f"List current real job openings or internships for: {query} in {location} (robotics / Physical AI) with company names and URLs."
+        f"List current real job openings or internships for: {query} in {location} (robotics / Physical AI) with company names and direct careers URLs."
     )
 
-    # 3. Optional fast JobSpy Indeed Europe attempt with strict non-blocking 5s timeout
-    try:
-        import concurrent.futures
-        pool = concurrent.futures.ThreadPoolExecutor(max_workers=1)
-        try:
-            fut = pool.submit(
-                web_searcher.scrape_jobspy_sync,
-                query,
-                location,
-                4,
-                ["indeed"],
-            )
-            js_jobs = fut.result(timeout=5.0)
-            raw_jobs = js_jobs + raw_jobs
-        finally:
-            pool.shutdown(wait=False)
-    except Exception:
-        pass
-
     if not raw_jobs and not grounding_notes:
-        return f"No se encontraron resultados nuevos en internet para '{query}' en '{location}'. Intenta reformular la consulta."
+        return (
+            f"No se encontraron enlaces directos verificados en portales ATS para '{query}' en '{location}'. "
+            f"Prueba consultar las vacantes ya recolectadas con `query_saved_jobs` o ejecutar un Barrido Europa desde el Dashboard."
+        )
 
     saved_items = []
     for raw in raw_jobs[:max_results]:
@@ -174,7 +155,7 @@ def web_search_europe_jobs(query: str, location: str = "Europe", max_results: in
         if item:
             saved_items.append(item)
 
-    lines = [f"Búsqueda en internet completada para **{query}** ({location}) — {len(saved_items)} oportunidades evaluadas y guardadas en tu Dashboard:"]
+    lines = [f"Búsqueda verificada en portales de empresas para **{query}** ({location}) — {len(saved_items)} vacantes reales evaluadas y guardadas en tu Dashboard:"]
     for it in sorted(saved_items, key=lambda x: x["match_score"], reverse=True):
         tag = "🇪🇺" if it["is_europe"] else "🌍"
         status_note = " (ya estaba guardada)" if it.get("already_existed") else " (NUEVA en Dashboard)"
@@ -182,7 +163,7 @@ def web_search_europe_jobs(query: str, location: str = "Europe", max_results: in
             f"- {tag} **[ID {it['id']}] {it['title']}** — **{it['company']}** | Score: **{it['match_score']}/100**{status_note}\n"
             f"  Ubicación: {it['location']} | Skills: {', '.join(it['matched_skills'][:4])}\n"
             f"  Resumen: {it['reasoning']}\n"
-            f"  Enlace: {it['url']}"
+            f"  Enlace directo: {it['url']}"
         )
 
     if grounding_notes:
@@ -306,7 +287,10 @@ def analyze_job_url(url: str) -> str:
     against Fernando's CV with Gemini Structured Outputs, saves it to the Dashboard, and returns the report.
     """
     cv_text, profile_text, _ = load_cv_and_profile()
-    raw = web_searcher.extract_job_from_url_sync(url)
+    try:
+        raw = web_searcher.extract_job_from_url_sync(url)
+    except Exception as e:
+        return f"No se pudo analizar la URL ({url}): {e}"
     item = _persist_evaluated_job(raw, cv_text, profile_text, use_llm=True)
     if not item:
         return f"No se pudo guardar o analizar la URL {url}."

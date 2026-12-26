@@ -4,6 +4,31 @@ from backend.database import init_db
 from backend.gemini_client import extract_text_content, gemini_service
 from backend.main import app
 from backend.scrapers.ats_scraper import detect_europe_and_country, detect_internship
+from backend.scrapers.web_search import is_valid_company_name, is_valid_job_url
+
+
+def test_url_and_company_quality_gate():
+    # Reject broken redirectors, directories, and aggregators
+    assert is_valid_job_url("https://duckduckgo.com/go/v1/AbxvspSCkyUTay_UzAHk") is False
+    assert is_valid_job_url("https://www.gradcracker.com/search/mechanical-manufacturing/mechatronics") is False
+    assert is_valid_job_url("https://www.physicalai.jobs/locations/italy/torino") is False
+    assert is_valid_job_url("https://www.totaljobs.com/jobs/robotics-intern/in-europe") is False
+    assert is_valid_job_url("https://www.linkedin.com/jobs/software-engineer-intern-jobs") is False
+    assert is_valid_job_url("https://jobs.ashbyhq.com/marsorobotics") is False  # Board root without job ID
+
+    # Accept real individual company job postings
+    assert is_valid_job_url("https://jobs.ashbyhq.com/sereact/a8755452-ace3-4d71-bdf1-4659feb43496") is True
+    assert is_valid_job_url("https://boards.greenhouse.io/dexory/jobs/4567890") is True
+    assert is_valid_job_url("https://jobs.lever.co/anybotics/12345-abcde") is True
+    assert is_valid_job_url("https://sewts.jobs.personio.de/job/123456") is True
+
+    # Company name validation
+    assert is_valid_company_name("Duckduckgo") is False
+    assert is_valid_company_name("17 ottobre 2026 | Indeed") is False
+    assert is_valid_company_name("Jobteaser") is False
+    assert is_valid_company_name("ANYbotics") is True
+    assert is_valid_company_name("Sereact") is True
+    assert is_valid_company_name("sewts") is True
 
 
 def test_europe_and_internship_detection():

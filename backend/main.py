@@ -421,8 +421,36 @@ async def live_web_search(payload: WebSearchRequest):
 @app.post("/api/jobs/analyze-url")
 async def analyze_url_endpoint(payload: AnalyzeUrlRequest):
     loop = asyncio.get_event_loop()
-    result_text = await loop.run_in_executor(None, lambda: analyze_job_url.invoke({"url": payload.url}))
-    return {"message": "URL analizada y guardada", "result": result_text}
+    try:
+        result_text = await loop.run_in_executor(None, lambda: analyze_job_url.invoke({"url": payload.url}))
+        return {"message": "URL analizada y guardada", "result": result_text}
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+
+@app.post("/api/jobs/cleanup")
+async def cleanup_invalid_jobs():
+    """Removes any non-company, aggregator, or broken-link rows from SQLite and Qdrant."""
+    from backend.database import COLLECTION_NAME, get_qdrant_client
+    from backend.scrapers.web_search import is_valid_company_name, is_valid_job_url
+
+    removed_ids: List[int] = []
+    async with AsyncSessionLocal() as session:
+        all_jobs = (await session.execute(select(Job))).scalars().all()
+        for j in all_jobs:
+            if not is_valid_job_url(j.url) or not is_valid_company_name(j.company):
+                removed_ids.append(j.id)
+                await session.delete(j)
+        await session.commit()
+
+    if removed_ids:
+        try:
+            qclient = get_qdrant_client()
+            qclient.delete(collection_name=COLLECTION_NAME, points_selector=removed_ids)
+        except Exception as e:
+            logger.warning(f"Qdrant cleanup notice: {e}")
+
+    return {"removed_count": len(removed_ids), "removed_ids": removed_ids}
 
 
 @app.post("/api/jobs/{job_id}/tailor-cv")

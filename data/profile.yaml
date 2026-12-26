@@ -25,9 +25,9 @@ core_skills:
   engineering: ["State Feedback Control", "Kalman Filtering", "Embedded Systems", "Mechatronic Design", "Fleet Infrastructure", "Computer Vision"]
 
 seed_companies:
-  # Verified live ATS boards prioritized for Europe + top global Physical AI labs
+  # Verified live company ATS boards prioritized for Europe + top global Physical AI labs
   greenhouse_boards:
-    - "helsing"          # Munich, London, Paris (Europe Defense & Autonomous AI)
+    - "helsing"          # Munich, London, Paris (Europe Autonomous Systems & AI)
     - "dexory"           # London, UK (Autonomous warehouse robotics)
     - "figureai"         # Humanoid robotics & Physical AI
     - "agilityrobotics"  # Humanoid & mobile manipulation
@@ -35,10 +35,18 @@ seed_companies:
   ashby_boards:
     - "wayve"            # London, Munich, Europe (Embodied AI)
     - "1x"               # Moss/Oslo, Norway & US (Humanoid robotics)
+    - "sereact"          # Stuttgart, Germany (Physical AI & Vision Robotics)
+    - "marsorobotics"    # Europe Robotics
     - "physicalintelligence"
     - "sunday"
+    - "genesis"
+    - "generalist"
   lever_boards:
     - "anybotics"        # Zurich, Switzerland (Legged autonomous robots)
+  personio_boards:
+    - "sewts"            # Munich, Germany (Physical AI & robotic manipulation)
+    - "magazino"         # Munich, Germany (Autonomous Mobile Robots)
+    - "wandelbots"       # Dresden, Germany (Robotics software platform)
 
 search_preferences:
   europe_priority: true
@@ -51,7 +59,9 @@ search_preferences:
     - "Zurich"
     - "Germany"
     - "Munich"
+    - "Stuttgart"
     - "Berlin"
+    - "Dresden"
     - "United Kingdom"
     - "London"
     - "France"

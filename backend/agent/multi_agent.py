@@ -94,33 +94,24 @@ class MultiAgentDiscoveryPipeline:
         self.app = graph.compile()
 
     async def _node_scout_sources(self, state: DiscoveryState) -> Dict[str, Any]:
-        logger.info("[Agent: Scout] Fetching European & Global Robotics ATS boards + live web search...")
+        logger.info("[Agent: Scout] Fetching verified European & Global Robotics ATS boards + ATS web search...")
         ats_jobs = await ats_scraper.sweep_seed_boards(state["profile_dict"])
         web_jobs: List[Dict[str, Any]] = []
 
         if state["include_web_search"]:
+            # Only fetch HTTP-verified real company ATS postings (never aggregators or redirect links)
             eu_queries = [
-                ("robotics software engineer internship Europe", "Europe"),
-                ("Physical AI embodied robotics engineer Munich Zurich Turin London", "Europe"),
+                ("robotics intern", "Europe"),
+                ("Physical AI robotics", "Europe"),
             ]
-            web_tasks = [web_searcher.search_web(q, max_results=5) for q, _ in eu_queries]
+            web_tasks = [web_searcher.search_verified_ats_jobs(q, loc, max_results=4) for q, loc in eu_queries]
             web_results = await asyncio.gather(*web_tasks, return_exceptions=True)
-            for idx, r in enumerate(web_results):
+            for r in web_results:
                 if isinstance(r, list):
-                    web_jobs.extend(web_searcher.convert_web_hits_to_raw_jobs(r, default_location=eu_queries[idx][1]))
+                    web_jobs.extend(r)
 
-            # Quick JobSpy Indeed Europe attempt with strict timeout
-            try:
-                js = await asyncio.wait_for(
-                    web_searcher.scrape_jobspy("Robotics Engineer", location="Europe", results_wanted=5, sites=["indeed"]),
-                    timeout=10.0,
-                )
-                web_jobs.extend(js)
-            except Exception as e:
-                logger.debug(f"JobSpy sweep skipped/timeout: {e}")
-
-        combined = web_jobs + ats_jobs
-        logger.info(f"[Agent: Scout] Collected {len(combined)} raw openings ({len(ats_jobs)} ATS + {len(web_jobs)} Web).")
+        combined = ats_jobs + web_jobs
+        logger.info(f"[Agent: Scout] Collected {len(combined)} verified company openings ({len(ats_jobs)} direct ATS + {len(web_jobs)} verified ATS web).")
         return {"raw_jobs": combined}
 
     async def _node_filter_and_deduplicate(self, state: DiscoveryState) -> Dict[str, Any]:
