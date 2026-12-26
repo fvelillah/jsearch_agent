@@ -29,6 +29,7 @@ BLOCKED_DOMAINS = (
     "tech-internships.eu",
     "robostart.eu",
     "physicalai.jobs",
+    "physicalaijobs.co",
     "deeprec.ai",
     "industriaitaliana.it",
     "wikipedia.org",
@@ -182,7 +183,7 @@ def is_valid_company_name(company: str) -> bool:
     c = company.strip().lower()
     if len(c) < 2 or c in BAD_COMPANY_NAMES:
         return False
-    if any(b in c for b in ("duckduckgo", "indeed", "gradcracker", "totaljobs", "jobteaser", "ottobre", "recruitment agency")):
+    if any(b in c for b in ("duckduckgo", "indeed", "gradcracker", "totaljobs", "jobteaser", "ottobre", "recruitment agency", "manufacturing careers", "physical ai jobs")):
         return False
     return True
 
