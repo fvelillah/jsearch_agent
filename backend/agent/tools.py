@@ -129,10 +129,16 @@ def web_search_europe_jobs(query: str, location: str = "Europe", max_results: in
     using Gemini, saves them to the Dashboard database, and returns a structured summary.
     """
     cv_text, profile_text, _ = load_cv_and_profile()
-    search_query = f"{query} {location} robotics Physical AI jobs OR internship"
+    q_clean = query.strip()
+    search_query = q_clean if location.lower() in q_clean.lower() else f"{q_clean} {location}"
+    if not any(w in search_query.lower() for w in ("job", "intern", "career", "hiring", "role", "vacancy")):
+        search_query = f"{search_query} jobs"
 
-    # 1. Live Internet Search (DDGS)
+    # 1. Live Internet Search (DDGS) with concise retry if query was too specific
     web_hits = web_searcher.search_web_sync(search_query, max_results=max_results)
+    if not web_hits:
+        short_q = " ".join(q_clean.split()[:4])
+        web_hits = web_searcher.search_web_sync(f"{short_q} {location} jobs", max_results=max_results)
     raw_jobs = web_searcher.convert_web_hits_to_raw_jobs(web_hits, default_location=location)
 
     # 2. Optional Gemini Search Grounding notes (if user enabled billed search grounding)
@@ -140,15 +146,22 @@ def web_search_europe_jobs(query: str, location: str = "Europe", max_results: in
         f"List current real job openings or internships for: {query} in {location} (robotics / Physical AI) with company names and URLs."
     )
 
-    # 3. Also attempt quick JobSpy Indeed Europe scrape
+    # 3. Optional fast JobSpy Indeed Europe attempt with strict non-blocking 5s timeout
     try:
-        js_jobs = web_searcher.scrape_jobspy_sync(
-            search_term=query,
-            location=location,
-            results_wanted=4,
-            sites=["indeed"],
-        )
-        raw_jobs = js_jobs + raw_jobs
+        import concurrent.futures
+        pool = concurrent.futures.ThreadPoolExecutor(max_workers=1)
+        try:
+            fut = pool.submit(
+                web_searcher.scrape_jobspy_sync,
+                query,
+                location,
+                4,
+                ["indeed"],
+            )
+            js_jobs = fut.result(timeout=5.0)
+            raw_jobs = js_jobs + raw_jobs
+        finally:
+            pool.shutdown(wait=False)
     except Exception:
         pass
 
