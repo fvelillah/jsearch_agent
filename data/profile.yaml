@@ -1,0 +1,46 @@
+candidate_summary: 
+  Ingeniero en Mecatrónica y MSc en Ingeniería Informática (Automatización y Sistemas Ciberfísicos Inteligentes).
+  Experiencia en robótica móvil autónoma, sistemas de control (LQR, Kalman Filters, MATLAB/Simulink),
+  sistemas embebidos (C/C++, ARM), visión artificial / deep learning (PyTorch) y arquitecturas multi-agente con LLMs (LangGraph, MCP, Qdrant).
+
+target_domains:
+  - "Physical AI & Embodied Intelligence"
+  - "Humanoid & Legged Robotics"
+  - "Autonomous Mobile Robots (AMR) & Fleet Management"
+  - "Control Systems, State Estimation & Actuation"
+  - "Agentic AI for Cyber-Physical & Industrial Systems"
+
+target_roles:
+  - "Robotics Software Engineer"
+  - "Physical AI Engineer"
+  - "Control Systems Engineer"
+  - "Mechatronics / Powertrain Design Engineer"
+  - "Autonomous Systems Engineer"
+  - "AI Agent / Multi-Agent Systems Engineer"
+
+core_skills:
+  languages: ["Python", "C", "C++", "MATLAB"]
+  tools_and_frameworks: ["Simulink", "ROS/ROS2", "LangGraph", "Model Context Protocol (MCP)", "Qdrant", "PyTorch", "Docker", "Linux", "Git"]
+  engineering: ["State Feedback Control", "Kalman Filtering", "Embedded Systems", "Mechatronic Design", "Fleet Infrastructure"]
+
+seed_companies:
+  greenhouse_boards:
+    - "figureai"
+    - "bostondynamics"
+    - "agilityrobotics"
+    - "sanctuaryai"
+    - "skildai"
+    - "waymo"
+  ashby_boards:
+    - "physicalintelligence"
+    - "1x"
+  custom_monitors:
+    - "Tesla (Optimus / Autopilot / Robotics)"
+    - "NVIDIA (Isaac / GEAR / Physical AI)"
+    - "Comau"
+    - "ABB Robotics"
+
+search_preferences:
+  min_match_score_for_feed: 70
+  preferred_locations: ["Italy", "Turin", "Milan", "Europe", "Switzerland", "Germany", "Greece", "Remote"]
+  exclude_keywords: ["10+ years", "Principal Staff", "PHP", "Ruby on Rails", "Sales Executive"]
